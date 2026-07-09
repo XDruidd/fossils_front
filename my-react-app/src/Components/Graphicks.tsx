@@ -51,7 +51,7 @@ const labelize = (value: string) =>
 
 
 
-function Graphicks({ apiResponse, metrics, seriesKey, timeKey = "period", maxSeries = 8}: GraphickProps) {
+function Graphicks({ apiResponse, metrics, seriesKey, timeKey = "period", maxSeries = 20}: GraphickProps) {
   const records = apiResponse.response.data;
 
   if (metrics.length === 0 || records.length === 0) {

@@ -5,7 +5,6 @@ import { Box, Typography, Select, MenuItem, TextField, Checkbox, FormControlLabe
 import RemoveIcon from "@mui/icons-material/Remove";
 import AddIcon from "@mui/icons-material/Add";
 import SaveIcon from "@mui/icons-material/Save";
-import CloseIcon from "@mui/icons-material/Close";
 import DeleteIcon from "@mui/icons-material/Delete";
 import ClearIcon from "@mui/icons-material/Clear";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
@@ -14,6 +13,8 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import type IDatar from "../Interfaces/IDatat";
 import fetchBlock from "../util/fetchBlock";
 import Graphicks, { type GenericApiResponse } from "./Graphicks";
+import type { SavedFilterState } from "../Interfaces/SavedFilterState";
+import type { IFormState } from "../Interfaces/IFormState";
 
 const COLUMN_LABEL_OVERRIDES: Record<string, string> = {
   period: "Time Period",
@@ -34,44 +35,11 @@ const facetTitle = (value: string) =>
     .replace(/[-_]/g, " ")
     .toUpperCase();
 
-type SortDirection = "asc" | "desc";
-
-interface SortLevel {
-  column: string;
-  direction: SortDirection;
-}
-
-interface FormState {
-  frequency: string;
-  start: string;
-  end: string;
-  data: string[];
-  facetSelections: Record<string, string[]>;
-  sorts: SortLevel[];
-}
-
-export interface SavedFilterState {
-  frequency?: string;
-  start?: string;
-  end?: string;
-  data?: string[];
-  facetSelections?: Record<string, string[]>;
-  sorts?: SortLevel[];
-}
-
-const SectionHeader = ({
-  title,
-  badge,
-  collapsible = true,
-  expanded,
-  onToggle,
-}: {
-  title: string;
-  badge?: string;
-  collapsible?: boolean;
-  expanded?: boolean;
-  onToggle?: () => void;
-}) => (
+const SectionHeader = (
+  { title, badge, collapsible = true, expanded, onToggle,}
+  :
+  { title: string; badge?: string; collapsible?: boolean; expanded?: boolean; onToggle?: () => void;}) => 
+(
   <Box
     sx={{
       display: "flex",
@@ -276,15 +244,14 @@ const CheckboxFilterGroup = ({ options, selected, onChange, columns = 3, pageSiz
 interface FilterProps {
   config: IDatar;
   onSave?: (state: SavedFilterState) => void;
-  onCancel?: () => void;
 }
 
-const Filter = ({ config, onSave, onCancel }: FilterProps) => {
+const Filter = ({ config, onSave }: FilterProps) => {
   const [getData, setData] = useState<GenericApiResponse>();
 
   const facetList = config.facets ?? [];
 
-  const [formState, setFormState] = useState<FormState>(() => ({
+  const [IformState, setFormState] = useState<IFormState>(() => ({
     frequency: config.frequency?.[0] ?? "",
     start: config.start ?? "",
     end: config.end ?? "",
@@ -332,7 +299,7 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
     .map((f) => f.data)
     .filter((name) => !visibleFacets.includes(name));
 
-  const handleChange = <K extends keyof FormState>(field: K, value: FormState[K]) => {
+  const handleChange = <K extends keyof IFormState>(field: K, value: IFormState[K]) => {
     setFormState((prev) => ({ ...prev, [field]: value }));
   };
 
@@ -365,7 +332,7 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
   };
 
   const addSortLevel = () => {
-    const usedColumns = formState.sorts.map((s) => s.column);
+    const usedColumns = IformState.sorts.map((s) => s.column);
     const nextColumn = sortColumns.find((c) => !usedColumns.includes(c.value))?.value ?? "";
 
     setFormState((prev) => ({
@@ -397,17 +364,17 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
   const buildSavedState = (): SavedFilterState => {
     const saved: SavedFilterState = {};
 
-    if (formState.frequency) saved.frequency = formState.frequency;
-    if (formState.start) saved.start = formState.start;
-    if (formState.end) saved.end = formState.end;
-    if (formState.data.length > 0) saved.data = formState.data;
+    if (IformState.frequency) saved.frequency = IformState.frequency;
+    if (IformState.start) saved.start = IformState.start;
+    if (IformState.end) saved.end = IformState.end;
+    if (IformState.data.length > 0) saved.data = IformState.data;
 
     const nonEmptyFacets = Object.fromEntries(
-      Object.entries(formState.facetSelections).filter(([, values]) => values.length > 0)
+      Object.entries(IformState.facetSelections).filter(([, values]) => values.length > 0)
     );
     if (Object.keys(nonEmptyFacets).length > 0) saved.facetSelections = nonEmptyFacets;
 
-    const nonEmptySorts = formState.sorts.filter((s) => s.column);
+    const nonEmptySorts = IformState.sorts.filter((s) => s.column);
     if (nonEmptySorts.length > 0) saved.sorts = nonEmptySorts;
 
     return saved;
@@ -415,20 +382,18 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
 
   const handleSave = async () => {
     setAttemptedSave(true);
-    if ((config.data ?? []).length > 0 && formState.data.length === 0) {
+    if ((config.data ?? []).length > 0 && IformState.data.length === 0) {
       return;
     }
     const saved = buildSavedState();
     console.log(saved);
     onSave?.(saved);
 
-    const dataSave = await fetchBlock(formState, config.baseData)
+    const dataSave = await fetchBlock(IformState, config.baseData)
     setData(dataSave)
   };
 
-  const startError =
-    !!formState.start && !!formState.end && formState.start > formState.end;
-
+  const startError = !!IformState.start && !!IformState.end && IformState.start > IformState.end;
 
   return (
     <Box>
@@ -449,7 +414,7 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
           <FormControl size="small" sx={{ minWidth: 200 }}>
             <InputLabel>Select frequency</InputLabel>
             <Select
-              value={formState.frequency}
+              value={IformState.frequency}
               label="Select frequency"
               onChange={(e) => handleChange("frequency", e.target.value as string)}
             >
@@ -465,7 +430,7 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
             size="small"
             type="month"
             label="Start (optional)"
-            value={formState.start}
+            value={IformState.start}
             error={startError}
             slotProps={{
               inputLabel: { shrink: true },
@@ -479,7 +444,7 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
             size="small"
             type="month"
             label="End (optional)"
-            value={formState.end}
+            value={IformState.end}
             error={startError}
             slotProps={{
               inputLabel: { shrink: true },
@@ -515,12 +480,12 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
         <Collapse in={expanded.dataType}>
           <CheckboxFilterGroup
             options={config.data ?? []}
-            selected={formState.data}
+            selected={IformState.data}
             onChange={handleDataTypeChange}
             columns={3}
           />
 
-          {attemptedSave && (config.data ?? []).length > 0 && formState.data.length === 0 && (
+          {attemptedSave && (config.data ?? []).length > 0 && IformState.data.length === 0 && (
             <Typography variant="caption" color="error" sx={{ display: "block", mt: 1 }}>
               Please select at least one data type.
             </Typography>
@@ -543,7 +508,7 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
               const facet = facetList.find((f) => f.data === facetName);
               if (!facet) return null;
 
-              const selected = formState.facetSelections[facetName] ?? [];
+              const selected = IformState.facetSelections[facetName] ?? [];
 
               return (
                 <Box key={facetName} sx={{ mb: 3 }}>
@@ -623,9 +588,9 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
 
         <Collapse in={expanded.sort}>
           {(() => {
-            const usedColumns = formState.sorts.map((s) => s.column);
+            const usedColumns = IformState.sorts.map((s) => s.column);
 
-            return formState.sorts.map((level) => (
+            return IformState.sorts.map((level) => (
               <Box
                 key={level.column}
                 sx={{ display: "flex", gap: 2, alignItems: "center", mb: 2, flexWrap: "wrap" }}
@@ -676,7 +641,7 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
             ));
           })()}
 
-          {formState.sorts.length === 0 && (
+          {IformState.sorts.length === 0 && (
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
               No sort levels — results will use the default order.
             </Typography>
@@ -687,7 +652,7 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
             onClick={addSortLevel}
             disabled={
               sortColumns.length === 0 ||
-              formState.sorts.length >= sortColumns.length
+              IformState.sorts.length >= sortColumns.length
             }
             sx={{ mt: 1, textTransform: "none" }}
           >
@@ -715,10 +680,10 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
         {
             (attemptedSave && getData != undefined) && (
                 <Box>
-                    {Object.keys(formState.facetSelections).map((key) => (
+                    {Object.keys(IformState.facetSelections).map((key) => (
                       <Graphicks 
                         apiResponse={getData}
-                        metrics={formState.data.map((item) => (item))}
+                        metrics={IformState.data.map((item) => (item))}
                         seriesKey={key}
                         timeKey="period"
                       ></Graphicks>

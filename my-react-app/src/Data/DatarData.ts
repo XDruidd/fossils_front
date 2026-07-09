@@ -125,8 +125,8 @@ export const InventoriesByRegion: IDatar = {
 };
 
 export const WoodPelletPlantCapacity: IDatar = {
-    start: "2016",
-    end: "2026",
+    start: "2016-01",
+    end: "2026-02",
     frequency: ["annual"],
     data: ["capacity"],
     sort: [
