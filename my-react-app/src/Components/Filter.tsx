@@ -1,19 +1,5 @@
 import { useMemo, useState } from "react";
-import {
-  Box,
-  Typography,
-  Select,
-  MenuItem,
-  TextField,
-  Checkbox,
-  FormControlLabel,
-  Button,
-  IconButton,
-  Divider,
-  FormControl,
-  InputLabel,
-  Link,
-  Collapse,
+import { Box, Typography, Select, MenuItem, TextField, Checkbox, FormControlLabel, Button, IconButton, Divider, FormControl, InputLabel, Link, Collapse,
 } from "@mui/material";
 
 import RemoveIcon from "@mui/icons-material/Remove";
@@ -26,16 +12,13 @@ import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 
 import type IDatar from "../Interfaces/IDatat";
-
-// ---------------------------------------------------------------------------
-// helpers
-// ---------------------------------------------------------------------------
+import fetchBlock from "../util/fetchBlock";
+import Graphicks, { type GenericApiResponse } from "./Graphicks";
 
 const COLUMN_LABEL_OVERRIDES: Record<string, string> = {
   period: "Time Period",
 };
 
-/** "number-of-facilities" -> "Number Of Facilities", "period" -> "Time Period" */
 const labelizeColumn = (value: string) => {
   if (COLUMN_LABEL_OVERRIDES[value]) return COLUMN_LABEL_OVERRIDES[value];
 
@@ -45,7 +28,6 @@ const labelizeColumn = (value: string) => {
     .join(" ");
 };
 
-/** "fuelTypeId" -> "FUEL TYPE ID", "region" -> "REGION" */
 const facetTitle = (value: string) =>
   value
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
@@ -63,14 +45,19 @@ interface FormState {
   frequency: string;
   start: string;
   end: string;
-  dataTypes: string[];
+  data: string[];
   facetSelections: Record<string, string[]>;
   sorts: SortLevel[];
 }
 
-// ---------------------------------------------------------------------------
-// small reusable pieces
-// ---------------------------------------------------------------------------
+export interface SavedFilterState {
+  frequency?: string;
+  start?: string;
+  end?: string;
+  data?: string[];
+  facetSelections?: Record<string, string[]>;
+  sorts?: SortLevel[];
+}
 
 const SectionHeader = ({
   title,
@@ -288,18 +275,20 @@ const CheckboxFilterGroup = ({ options, selected, onChange, columns = 3, pageSiz
 
 interface FilterProps {
   config: IDatar;
-  onSave?: (state: FormState) => void;
+  onSave?: (state: SavedFilterState) => void;
   onCancel?: () => void;
 }
 
 const Filter = ({ config, onSave, onCancel }: FilterProps) => {
+  const [getData, setData] = useState<GenericApiResponse>();
+
   const facetList = config.facets ?? [];
 
   const [formState, setFormState] = useState<FormState>(() => ({
     frequency: config.frequency?.[0] ?? "",
     start: config.start ?? "",
     end: config.end ?? "",
-    dataTypes: [],
+    data: [],
     facetSelections: Object.fromEntries(facetList.map((f) => [f.data, []])),
     sorts: [{ column: config.sort?.[0] ?? "", direction: "asc" }],
   }));
@@ -348,7 +337,7 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
   };
 
   const handleDataTypeChange = (next: string[]) => {
-    setFormState((prev) => ({ ...prev, dataTypes: next }));
+    setFormState((prev) => ({ ...prev, data: next }));
   };
 
   const updateFacetSelection = (facetName: string, next: string[]) => {
@@ -404,18 +393,42 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
       ),
     }));
   };
+  
+  const buildSavedState = (): SavedFilterState => {
+    const saved: SavedFilterState = {};
 
-  const handleSave = () => {
+    if (formState.frequency) saved.frequency = formState.frequency;
+    if (formState.start) saved.start = formState.start;
+    if (formState.end) saved.end = formState.end;
+    if (formState.data.length > 0) saved.data = formState.data;
+
+    const nonEmptyFacets = Object.fromEntries(
+      Object.entries(formState.facetSelections).filter(([, values]) => values.length > 0)
+    );
+    if (Object.keys(nonEmptyFacets).length > 0) saved.facetSelections = nonEmptyFacets;
+
+    const nonEmptySorts = formState.sorts.filter((s) => s.column);
+    if (nonEmptySorts.length > 0) saved.sorts = nonEmptySorts;
+
+    return saved;
+  };
+
+  const handleSave = async () => {
     setAttemptedSave(true);
-    if ((config.data ?? []).length > 0 && formState.dataTypes.length === 0) {
+    if ((config.data ?? []).length > 0 && formState.data.length === 0) {
       return;
     }
-    console.log(formState);
-    onSave?.(formState);
+    const saved = buildSavedState();
+    console.log(saved);
+    onSave?.(saved);
+
+    const dataSave = await fetchBlock(formState, config.baseData)
+    setData(dataSave)
   };
 
   const startError =
     !!formState.start && !!formState.end && formState.start > formState.end;
+
 
   return (
     <Box>
@@ -502,12 +515,12 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
         <Collapse in={expanded.dataType}>
           <CheckboxFilterGroup
             options={config.data ?? []}
-            selected={formState.dataTypes}
+            selected={formState.data}
             onChange={handleDataTypeChange}
             columns={3}
           />
 
-          {attemptedSave && (config.data ?? []).length > 0 && formState.dataTypes.length === 0 && (
+          {attemptedSave && (config.data ?? []).length > 0 && formState.data.length === 0 && (
             <Typography variant="caption" color="error" sx={{ display: "block", mt: 1 }}>
               Please select at least one data type.
             </Typography>
@@ -696,23 +709,20 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
         >
           Save Selection
         </Button>
-
-        <Button
-          variant="outlined"
-          color="inherit"
-          startIcon={<CloseIcon />}
-          onClick={onCancel}
-          sx={{ textTransform: "none" }}
-        >
-          Cancel
-        </Button>
       </Box>
       </Box>
       <Box sx={{mt: "10px"}}>
         {
-            attemptedSave && (
+            (attemptedSave && getData != undefined) && (
                 <Box>
-                    
+                    {Object.keys(formState.facetSelections).map((key) => (
+                      <Graphicks 
+                        apiResponse={getData}
+                        metrics={formState.data.map((item) => (item))}
+                        seriesKey={key}
+                        timeKey="period"
+                      ></Graphicks>
+                    ))}
                 </Box>
             )
         }
@@ -721,4 +731,4 @@ const Filter = ({ config, onSave, onCancel }: FilterProps) => {
   );
 };
 
-export default Filter;
+export default Filter

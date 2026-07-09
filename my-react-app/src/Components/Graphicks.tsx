@@ -49,6 +49,8 @@ const labelize = (value: string) =>
     .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w))
     .join(" ");
 
+
+
 function Graphicks({ apiResponse, metrics, seriesKey, timeKey = "period", maxSeries = 8}: GraphickProps) {
   const records = apiResponse.response.data;
 
